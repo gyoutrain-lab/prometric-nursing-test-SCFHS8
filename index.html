@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Integrated Nursing Examination – Adult | Pediatric | Fundamentals</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body { font-family: Arial, sans-serif; background:#f4f6f8; margin:0; }
+.container { max-width:1000px; margin:auto; background:#fff; padding:20px; min-height:100vh; }
+.hidden { display:none; }
+header { font-size:20px; font-weight:bold; margin-bottom:10px; }
+.status { display:flex; justify-content:space-between; font-size:14px; margin-bottom:15px; }
+.question { font-size:16px; margin-bottom:12px; }
+.option { margin:6px 0; }
+button { padding:10px 16px; margin:10px 5px; }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+<!-- START -->
+<div id="start">
+  <header>Integrated Nursing Examination (120 Items)</header>
+  <p><strong>Sections:</strong> Adult Nursing, Pediatric Nursing, Fundamentals of Nursing</p>
+  <p><strong>Time Allowed:</strong> 120 Minutes</p>
+  <label>Candidate Name:<br>
+    <input id="candidate" style="width:300px">
+  </label><br><br>
+  <label><input type="checkbox" id="agree"> I agree to the examination rules.</label><br><br>
+  <button onclick="startExam()">Begin Examination</button>
+</div>
+
+<!-- EXAM -->
+<div id="exam" class="hidden">
+  <div class="status">
+    <div id="counter"></div>
+    <div>Time Remaining: <span id="time"></span></div>
+    <div>Violations: <span id="violations">0</span></div>
+  </div>
+  <div id="qbox"></div>
+  <button onclick="prev()">Previous</button>
+  <button onclick="next()">Next</button>
+</div>
+
+<!-- RESULT -->
+<div id="result" class="hidden">
+  <header>Examination Result</header>
+  <div id="report"></div>
+  <button onclick="exportCSV()">Export CSV</button>
+</div>
+
+</div>
+
+<script>
+/* ================= QUESTION BANK ================= */
+const Q = [];
+
+/* ---------- ADULT NURSING (40) ---------- */
+for(let i=1;i<=40;i++){
+Q.push({
+ section:"Adult Nursing",
+ text:`Adult ${i}: An adult inpatient shows a change in clinical status during routine care. Which action best reflects safe, priority-based nursing practice?`,
+ options:[
+  "Continue planned care and reassess later",
+  "Perform focused assessment and escalate with objective data",
+  "Initiate independent intervention outside protocol",
+  "Document findings and await routine review"
+ ],
+ correct:1
+});
+}
+
+/* ---------- PEDIATRIC NURSING (40) ---------- */
+for(let i=1;i<=40;i++){
+Q.push({
+ section:"Pediatric Nursing",
+ text:`Pediatric ${i}: A child demonstrates an acute change in behavior and vital signs. What is the MOST appropriate nursing action?`,
+ options:[
+  "Reassure the child and parents without further action",
+  "Assess airway, breathing, and circulation immediately",
+  "Delay intervention until physician evaluation",
+  "Document findings after completing assigned tasks"
+ ],
+ correct:1
+});
+}
+
+/* ---------- FUNDAMENTALS (40) ---------- */
+for(let i=1;i<=40;i++){
+Q.push({
+ section:"Fundamentals",
+ text:`Fundamentals ${i}: During basic nursing care, which action best demonstrates adherence to safety, ethics, and professional standards?`,
+ options:[
+  "Complete the task quickly to save time",
+  "Follow standard precautions and verify patient identity",
+  "Modify procedures based on personal preference",
+  "Delegate responsibility without supervision"
+ ],
+ correct:1
+});
+}
+
+/* ================= STATE ================= */
+let idx=0, answers=Array(Q.length).fill(null);
+let timeLeft=120*60, timer, violations=0, name="";
+
+/* ================= START ================= */
+function startExam(){
+ name=document.getElementById("candidate").value.trim();
+ if(!name) return alert("Candidate name required");
+ if(!document.getElementById("agree").checked) return alert("Agreement required");
+ document.getElementById("start").classList.add("hidden");
+ document.getElementById("exam").classList.remove("hidden");
+ startTimer(); render(); proctor();
+}
+
+/* ================= TIMER ================= */
+function startTimer(){
+ timer=setInterval(()=>{
+  timeLeft--;
+  let m=Math.floor(timeLeft/60), s=timeLeft%60;
+  document.getElementById("time").innerText=`${m}:${s.toString().padStart(2,"0")}`;
+  if(timeLeft<=0) finish();
+ },1000);
+}
+
+/* ================= RENDER ================= */
+function render(){
+ const q=Q[idx];
+ document.getElementById("counter").innerText=
+  `Q ${idx+1}/120 – ${q.section}`;
+ let h=`<div class="question">${q.text}</div>`;
+ q.options.forEach((o,i)=>{
+  h+=`<div class="option">
+   <label><input type="radio" name="opt" value="${i}" ${answers[idx]==i?"checked":""}>
+   ${String.fromCharCode(65+i)}. ${o}</label></div>`;
+ });
+ document.getElementById("qbox").innerHTML=h;
+ document.querySelectorAll("input[name='opt']").forEach(r=>{
+  r.onchange=e=>answers[idx]=+e.target.value;
+ });
+}
+
+/* ================= NAV ================= */
+function next(){ if(idx<119){idx++;render();} else finish(); }
+function prev(){ if(idx>0){idx--;render();} }
+
+/* ================= PROCTOR ================= */
+function proctor(){
+ document.addEventListener("visibilitychange",()=>{ if(document.hidden) addV(); });
+ window.addEventListener("blur",addV);
+}
+function addV(){
+ violations++;
+ document.getElementById("violations").innerText=violations;
+}
+
+/* ================= FINISH ================= */
+function finish(){
+ clearInterval(timer);
+ document.getElementById("exam").classList.add("hidden");
+ document.getElementById("result").classList.remove("hidden");
+ let right=0;
+ answers.forEach((a,i)=>{ if(a===Q[i].correct) right++; });
+ let wrong=120-right;
+ let score=Math.round((right/120)*100);
+ document.getElementById("report").innerHTML=
+  `Name: <b>${name}</b><br>
+   Total Items: 120<br>
+   Correct: ${right}<br>
+   Incorrect: ${wrong}<br>
+   Score: <b>${score}%</b><br>
+   Violations: ${violations}`;
+}
+
+/* ================= EXPORT ================= */
+function exportCSV(){
+ let csv="Name,Question,Selected,Correct\n";
+ answers.forEach((a,i)=>{
+  csv+=`${name},${i+1},${a},${Q[i].correct}\n`;
+ });
+ let b=new Blob([csv],{type:"text/csv"});
+ let a=document.createElement("a");
+ a.href=URL.createObjectURL(b);
+ a.download="exam_report.csv";
+ a.click();
+}
+</script>
+
+</body>
+</html>
